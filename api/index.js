@@ -4,8 +4,8 @@ import express from "express";
 import router from "./routes/routes.js";
 import authRoutes from "./routes/authRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
+import sedeRoutes from "./routes/sedeRoutes.js";
 import { noEncontrado, manejarErrores } from "./middleware/errores.js";
-import { Sede } from "./models/index.js";
 
 //Crear el servidor
 const app = express();
@@ -33,6 +33,8 @@ app.use("/api/", router);
 app.use("/api/auth/", authRoutes);
 
 app.use("/api/admin", adminRoutes);
+
+app.use("/api/sedes", sedeRoutes)
 
 // Manejo de errores: SIEMPRE después de todas las rutas
 app.use(noEncontrado); // 404 si ninguna ruta respondió

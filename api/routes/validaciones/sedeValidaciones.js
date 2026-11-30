@@ -35,7 +35,7 @@ const reglaHora = (campo) => {
     .isString()
     .withMessage("Formato de hora no válido")
     .bail()
-    .matches(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .matches(HORA)
     .withMessage("Formato de hora HH:MM");
 };
 

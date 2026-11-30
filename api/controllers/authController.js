@@ -1,7 +1,7 @@
 import { emailRegistro, emailOlvidePassword } from "../helpers/emails.js";
 import generarToken from "../helpers/generarToken.js";
 import { OPCIONES_COOKIE, generarJWT } from "../helpers/tokens.js";
-import Usuario from "../models/Usuario.js";
+import { Usuario } from "../models/index.js";
 import jwt from "jsonwebtoken"; // al inicio del archivo
 
 const EMAIL_DUPLICADO = "Ese email ya está registrado";

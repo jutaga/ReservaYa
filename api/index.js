@@ -3,7 +3,8 @@ import cookieParser from "cookie-parser";
 import express from "express";
 import router from "./routes/routes.js";
 import authRoutes from "./routes/authRoutes.js";
-import adminRoutes from "./routes/adminRoutes.js"
+import adminRoutes from "./routes/adminRoutes.js";
+import sedeRoutes from "./routes/sedeRoutes.js";
 import { noEncontrado, manejarErrores } from "./middleware/errores.js";
 
 //Crear el servidor
@@ -31,8 +32,9 @@ app.use("/api/", router);
 
 app.use("/api/auth/", authRoutes);
 
-app.use("/api/admin", adminRoutes)
+app.use("/api/admin", adminRoutes);
 
+app.use("/api/sedes", sedeRoutes)
 
 // Manejo de errores: SIEMPRE después de todas las rutas
 app.use(noEncontrado); // 404 si ninguna ruta respondió

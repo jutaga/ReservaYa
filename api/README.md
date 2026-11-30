@@ -1,83 +1,149 @@
 # ReservaYa · API
 
-API REST de ReservaYa: Express 5 + Sequelize + MySQL. **Solo responde JSON**.
-El front (`../client`, React + Vite en `http://localhost:5173`) la consume a través del proxy de Vite, así que no hace falta CORS.
+API REST de ReservaYa: Express 5 + Sequelize + MySQL. **Solo responde JSON**, sin vistas.
+
+El front ([`../client`](../client/README.md), en `http://localhost:5173`) la consume a través del proxy de Vite, así que no hace falta CORS.
 
 ## Arrancar
+
+Requisitos: Node.js 22+, MySQL 8 con una base de datos vacía y una cuenta de Mailtrap (Email Testing).
 
 ```bash
 npm install
 cp .env.example .env   # rellena los valores (el .env nunca se sube a git)
+npm run db:importar    # crea las tablas e importa los usuarios de prueba
 npm run dev            # nodemon → http://localhost:3000
 ```
 
-| Script | Qué hace |
-|---|---|
-| `npm run dev` | arranca con nodemon (se reinicia al guardar) |
-| `npm start` | arranca con node |
-| `npm run format` | formatea con Prettier |
-| `npm run format:check` | comprueba el formato sin cambiar nada |
+| Script                 | Qué hace                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------- |
+| `npm run dev`          | arranca con nodemon (se reinicia al guardar)                                                      |
+| `npm start`            | arranca con node                                                                                  |
+| `npm run db:importar`  | sincroniza las tablas e importa los usuarios de `seed/usuarios.js` (si ya existen, los reemplaza) |
+| `npm run db:eliminar`  | borra los usuarios de prueba; sus sedes se borran con ellos (`ON DELETE CASCADE`)                 |
+| `npm run lint`         | ESLint (variables sin usar, imports que faltan…)                                                  |
+| `npm run format`       | formatea con Prettier                                                                             |
+| `npm run format:check` | comprueba el formato sin cambiar nada                                                             |
 
 Variables del `.env` (ver `.env.example`):
 
-| Grupo | Variables |
-|---|---|
-| Servidor | `NODE_ENV`, `PORT`, `BACKEND_URL` |
-| Frontend | `FRONTEND_URL` (sin `/` al final: los emails enlazan a `FRONTEND_URL/confirmar/<token>`) |
-| MySQL | `MYSQL_BD_HOST`, `MYSQL_BD_PORT`, `MYSQL_BD_NAME`, `MYSQL_BD_USER`, `MYSQL_BD_PASSWORD` |
+| Grupo            | Variables                                                                                                                                                             |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Servidor         | `NODE_ENV` (`development` muestra el SQL en la consola), `PORT`, `BACKEND_URL`                                                                                        |
+| Frontend         | `FRONTEND_URL` (sin `/` al final: los emails enlazan a `FRONTEND_URL/confirmar/<token>`)                                                                              |
+| MySQL            | `MYSQL_BD_HOST`, `MYSQL_BD_PORT`, `MYSQL_BD_NAME`, `MYSQL_BD_USER`, `MYSQL_BD_PASSWORD`                                                                               |
 | Email (Mailtrap) | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`: cada quien usa las credenciales SMTP de su propio inbox de Mailtrap (Email Testing → Inboxes → SMTP Settings) |
-| Autenticación | `JWT_SECRET`: firma los JWT de la sesión. Cada quien genera el suyo con `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"` |
+| Autenticación    | `JWT_SECRET`: firma los JWT de la sesión. Cada quien genera el suyo con `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"`                    |
+
+### Usuarios de prueba
+
+Los crea `npm run db:importar`, ya confirmados. Solo para desarrollo en local.
+
+| Email                  | Contraseña    | Rol     |
+| ---------------------- | ------------- | ------- |
+| `admin@reservaya.test` | `password123` | admin   |
+| `ana@reservaya.test`   | `password123` | cliente |
+| `luis@reservaya.test`  | `password123` | cliente |
 
 ## Estructura
 
 ```
 config/        conexión a MySQL (Sequelize)
 controllers/   lógica de cada endpoint (reciben req, responden res)
-helpers/       funciones sueltas reutilizables (generarToken, enviar emails…)
-  plantillas/  HTML y texto de cada email (confirmarCuenta…)
-middleware/    validarCampos, errores, protegerRuta, soloRol…
-models/        modelos de Sequelize
+helpers/       funciones reutilizables (tokens, JWT, envío de emails…)
+  plantillas/  HTML y texto de cada email
+middleware/    protegerRuta, soloRol, sedePropia, validarCampos, errores
+models/        modelos de Sequelize; models/index.js los carga y define las relaciones
 routes/        routers de Express; routes/validaciones/ tiene las reglas de express-validator
 seed/          datos de prueba (npm run db:importar / db:eliminar)
 index.js       arranca el servidor y monta los routers
 ```
 
-Orden de una ruta: **reglas de validación → `validarCampos` → (`protegerRuta` → `soloRol`) → controlador**.
+Orden de una ruta: **(`protegerRuta` → `soloRol` → `sedePropia`) → reglas de validación → `validarCampos` → controlador**.
 
 ```js
 router.post("/registro", validarRegistro, validarCampos, registro);
-router.post("/sedes", protegerRuta, soloRol("admin"), validarSede, validarCampos, crearSede);
+router.put(
+  "/:id",
+  protegerRuta,
+  soloRol("admin"),
+  sedePropia,
+  validarSede,
+  validarCampos,
+  actualizarSede,
+);
 ```
+
+## Endpoints
+
+Todas las rutas van bajo `/api`. 🔓 = pública · 👤 = con sesión · 🛡️ = solo admin (y, con `:id`, solo el dueño de la sede).
+
+### Hechos
+
+| Método | Ruta                              | Acceso | Respuesta                                           |
+| ------ | --------------------------------- | ------ | --------------------------------------------------- |
+| GET    | `/api/salud`                      | 🔓     | 200 `{ "ok": true }`                                |
+| POST   | `/api/auth/registro`              | 🔓     | 201 `{ mensaje }` y envía el email de confirmación  |
+| POST   | `/api/auth/confirmar/:token`      | 🔓     | 200 `{ mensaje }` (sin body)                        |
+| POST   | `/api/auth/login`                 | 🔓     | 200 `{ usuario }` y la cookie `token`               |
+| POST   | `/api/auth/logout`                | 🔓     | 200 `{ mensaje }` y borra la cookie                 |
+| GET    | `/api/auth/perfil`                | 👤     | 200 `{ usuario }` de la sesión                      |
+| POST   | `/api/auth/olvide-password`       | 🔓     | 200 `{ mensaje }` (el mismo exista o no el email)   |
+| GET    | `/api/auth/reset-password/:token` | 🔓     | 200 `{ "valido": true }` · 400 si el token no vale  |
+| POST   | `/api/auth/reset-password/:token` | 🔓     | 200 `{ mensaje }`                                   |
+| POST   | `/api/sedes`                      | 🛡️     | 201 la sede creada                                  |
+| GET    | `/api/admin/sedes`                | 🛡️     | 200 `[sedes]` solo las mías, las más nuevas primero |
+| PUT    | `/api/sedes/:id`                  | 🛡️     | 200 la sede actualizada                             |
+| DELETE | `/api/sedes/:id`                  | 🛡️     | 200 `{ "mensaje": "Sede eliminada" }`               |
+
+Body de una sede: `{ "nombre", "direccion", "ciudad", "telefono", "horaApertura": "08:00", "horaCierre": "23:00" }` (`telefono` opcional). MySQL devuelve las horas con segundos (`"08:00:00"`).
+
+### Pendientes
+
+| Sprint | Método       | Ruta                                               | Acceso | Respuesta                                                    |
+| ------ | ------------ | -------------------------------------------------- | ------ | ------------------------------------------------------------ |
+| 2      | POST         | `/api/sedes/:sedeId/canchas`                       | 🛡️     | 201 la cancha creada                                         |
+| 2      | PUT · DELETE | `/api/canchas/:id`                                 | 🛡️     | 200 la cancha / `{ mensaje }`                                |
+| 2      | POST         | `/api/sedes/:id/imagen`                            | 🛡️     | 200 `{ "imagen": "/uploads/…" }` (multipart, campo `imagen`) |
+| 2      | GET          | `/api/sedes?ciudad&deporte&q&pagina&limite`        | 🔓     | 200 `{ sedes, total, pagina, paginas }`                      |
+| 2      | GET          | `/api/sedes/:id`                                   | 🔓     | 200 la sede con sus canchas activas                          |
+| 3      | GET          | `/api/canchas/:id/disponibilidad?fecha=AAAA-MM-DD` | 🔓     | 200 los turnos libres del día                                |
+| 3      | POST         | `/api/reservas`                                    | 👤     | 201 la reserva (409 si el turno está ocupado)                |
+| 3      | GET          | `/api/reservas/mias?tipo=proximas\|pasadas`        | 👤     | 200 `[reservas]`                                             |
+| 3      | PATCH        | `/api/reservas/:id/cancelar`                       | 👤     | 200 la reserva cancelada (hasta 2 h antes)                   |
+| 3      | GET          | `/api/admin/reservas?fecha&sedeId`                 | 🛡️     | 200 `[reservas]` de mis sedes                                |
+
+Los códigos de error de cada ruta siguen las reglas de abajo.
 
 ---
 
 ## 1. Reglas de las rutas
 
-| Regla | Bien | Mal |
-|---|---|---|
-| Todo bajo `/api` | `/api/sedes` | `/sedes` |
-| Recursos con **sustantivos en plural** | `/api/sedes`, `/api/reservas` | `/api/crearSede`, `/api/getReservas` |
-| El **método HTTP** dice la acción | `DELETE /api/sedes/:id` | `POST /api/sedes/borrar/:id` |
-| Minúsculas y guiones | `/api/auth/olvide-password` | `/api/auth/olvidePassword` |
-| Id del recurso en la ruta | `/api/canchas/:id` | `/api/canchas?id=5` |
-| Filtros y paginación en la query | `/api/sedes?ciudad=Cali&pagina=2` | `/api/sedes/Cali/2` |
-| Recurso hijo bajo su padre | `POST /api/sedes/:sedeId/canchas` | `POST /api/canchas` con `sedeId` suelto |
+| Regla                                  | Bien                              | Mal                                     |
+| -------------------------------------- | --------------------------------- | --------------------------------------- |
+| Todo bajo `/api`                       | `/api/sedes`                      | `/sedes`                                |
+| Recursos con **sustantivos en plural** | `/api/sedes`, `/api/reservas`     | `/api/crearSede`, `/api/getReservas`    |
+| El **método HTTP** dice la acción      | `DELETE /api/sedes/:id`           | `POST /api/sedes/borrar/:id`            |
+| Minúsculas y guiones                   | `/api/auth/olvide-password`       | `/api/auth/olvidePassword`              |
+| Id del recurso en la ruta              | `/api/canchas/:id`                | `/api/canchas?id=5`                     |
+| Filtros y paginación en la query       | `/api/sedes?ciudad=Cali&pagina=2` | `/api/sedes/Cali/2`                     |
+| Recurso hijo bajo su padre             | `POST /api/sedes/:sedeId/canchas` | `POST /api/canchas` con `sedeId` suelto |
 
 ### Qué método usar
 
-| Método | Para | Body | Ejemplo |
-|---|---|---|---|
-| `GET` | leer (nunca cambia datos) | no | `GET /api/sedes/:id` |
-| `POST` | crear, o una acción que no es CRUD | normalmente | `POST /api/reservas`, `POST /api/auth/login`, `POST /api/auth/confirmar/:token` (sin body) |
-| `PUT` | actualizar un recurso con todos sus campos | sí | `PUT /api/sedes/:id` |
-| `PATCH` | cambiar **una parte** o hacer una acción sobre él | opcional | `PATCH /api/reservas/:id/cancelar` |
-| `DELETE` | borrar | no | `DELETE /api/canchas/:id` |
+| Método   | Para                                              | Body        | Ejemplo                                                                                    |
+| -------- | ------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------ |
+| `GET`    | leer (nunca cambia datos)                         | no          | `GET /api/sedes/:id`                                                                       |
+| `POST`   | crear, o una acción que no es CRUD                | normalmente | `POST /api/reservas`, `POST /api/auth/login`, `POST /api/auth/confirmar/:token` (sin body) |
+| `PUT`    | actualizar un recurso con todos sus campos        | sí          | `PUT /api/sedes/:id`                                                                       |
+| `PATCH`  | cambiar **una parte** o hacer una acción sobre él | opcional    | `PATCH /api/reservas/:id/cancelar`                                                         |
+| `DELETE` | borrar                                            | no          | `DELETE /api/canchas/:id`                                                                  |
 
 ---
 
 ## 2. Formato de las respuestas
 
-Solo hay **tres formas**. El front se basa en ellas: si respondes otra cosa, muestra el aviso *"respuesta fuera de contrato"*.
+Solo hay **tres formas**. El front se basa en ellas: si respondes otra cosa, muestra el aviso _"respuesta fuera de contrato"_.
 
 ### ✅ Éxito: el dato o un mensaje
 
@@ -120,10 +186,10 @@ Solo hay **tres formas**. El front se basa en ellas: si respondes otra cosa, mue
 
 ## 3. Códigos de éxito
 
-| Código | Cuándo | Ejemplo |
-|---|---|---|
-| **200** OK | leer, actualizar, borrar, login, acciones | `GET /api/sedes`, `PUT /api/sedes/:id`, `DELETE` → `{ "mensaje": "Sede eliminada" }` |
-| **201** Created | se **creó** algo nuevo en la BD | `POST /api/auth/registro`, `POST /api/reservas` |
+| Código          | Cuándo                                    | Ejemplo                                                                              |
+| --------------- | ----------------------------------------- | ------------------------------------------------------------------------------------ |
+| **200** OK      | leer, actualizar, borrar, login, acciones | `GET /api/sedes`, `PUT /api/sedes/:id`, `DELETE` → `{ "mensaje": "Sede eliminada" }` |
+| **201** Created | se **creó** algo nuevo en la BD           | `POST /api/auth/registro`, `POST /api/reservas`                                      |
 
 - `res.json(...)` responde 200 por defecto. Para crear, usa `res.status(201).json(...)`.
 - **No usamos 204** (sin contenido): el front siempre espera un JSON, así que un `DELETE` responde 200 con `{ mensaje }`.
@@ -133,15 +199,15 @@ Solo hay **tres formas**. El front se basa en ellas: si respondes otra cosa, mue
 
 ## 4. Códigos de error
 
-| Código | Significa | Cuándo en ReservaYa | Respuesta |
-|---|---|---|---|
-| **400** Bad Request | los datos que mandó el cliente están mal | validación de express-validator, JSON mal formado, token de email no válido, fecha pasada | `{ errores }` si es validación por campo; `{ error }` si no |
-| **401** Unauthorized | **no sé quién eres** | no hay cookie, el JWT caducó o es falso, email/contraseña incorrectos | `{ "error": "No autenticado" }` |
-| **403** Forbidden | **sé quién eres, pero no puedes** | rol cliente en ruta de admin, la sede es de otro admin, cuenta sin confirmar | `{ "error": "No tienes permiso para esta acción" }` |
-| **404** Not Found | lo que pides no existe | ruta inexistente, `/api/sedes/:id` con un id que no está | `{ "error": "Sede no encontrada" }` |
-| **409** Conflict | los datos son válidos, pero chocan con lo que ya hay | email duplicado, turno ya reservado, reserva ya cancelada | `{ "error": "Ese horario ya está reservado" }` |
-| **413** Payload Too Large | body demasiado grande | lo pone `express.json()` solo | `{ error }` (lo arma `manejarErrores`) |
-| **500** Internal Server Error | **fallo nuestro**, no del cliente | BD caída, bug, excepción no prevista | `{ "error": "Error interno del servidor" }` |
+| Código                        | Significa                                            | Cuándo en ReservaYa                                                                       | Respuesta                                                   |
+| ----------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| **400** Bad Request           | los datos que mandó el cliente están mal             | validación de express-validator, JSON mal formado, token de email no válido, fecha pasada | `{ errores }` si es validación por campo; `{ error }` si no |
+| **401** Unauthorized          | **no sé quién eres**                                 | no hay cookie, el JWT caducó o es falso, email/contraseña incorrectos                     | `{ "error": "No autenticado" }`                             |
+| **403** Forbidden             | **sé quién eres, pero no puedes**                    | rol cliente en ruta de admin, la sede es de otro admin, cuenta sin confirmar              | `{ "error": "No tienes permiso para esta acción" }`         |
+| **404** Not Found             | lo que pides no existe                               | ruta inexistente, `/api/sedes/:id` con un id que no está                                  | `{ "error": "Sede no encontrada" }`                         |
+| **409** Conflict              | los datos son válidos, pero chocan con lo que ya hay | email duplicado, turno ya reservado, reserva ya cancelada                                 | `{ "error": "Ese horario ya está reservado" }`              |
+| **413** Payload Too Large     | body demasiado grande                                | lo pone `express.json()` solo                                                             | `{ error }` (lo arma `manejarErrores`)                      |
+| **500** Internal Server Error | **fallo nuestro**, no del cliente                    | BD caída, bug, excepción no prevista                                                      | `{ "error": "Error interno del servidor" }`                 |
 
 ### ¿Qué código uso? (en este orden)
 
@@ -154,14 +220,14 @@ Solo hay **tres formas**. El front se basa en ellas: si respondes otra cosa, mue
 
 ### Confusiones típicas
 
-| Duda | Respuesta |
-|---|---|
-| ¿401 o 403? | 401 = no hay sesión (o no vale). 403 = hay sesión, pero no tiene permiso. |
-| ¿400 o 409? | 400 = el dato está mal en sí mismo (email sin @). 409 = el dato está bien, pero ya existe u ocupa algo (email ya registrado, hora ocupada). |
-| ¿403 o 404 para la sede de otro? | En ReservaYa: id que **no existe** → 404; existe pero **es de otro** → 403. |
-| ¿Y 422? | No lo usamos: toda validación es **400**. |
-| ¿Un 500 con un mensaje útil? | Nunca. Si el cliente puede corregirlo, no es 500: dale un 4xx. |
-| ¿Login con email que no existe? | **401** con el mismo mensaje que la contraseña mala (`"Email o contraseña incorrectos"`), para no revelar qué emails están registrados. |
+| Duda                             | Respuesta                                                                                                                                   |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| ¿401 o 403?                      | 401 = no hay sesión (o no vale). 403 = hay sesión, pero no tiene permiso.                                                                   |
+| ¿400 o 409?                      | 400 = el dato está mal en sí mismo (email sin @). 409 = el dato está bien, pero ya existe u ocupa algo (email ya registrado, hora ocupada). |
+| ¿403 o 404 para la sede de otro? | En ReservaYa: id que **no existe** → 404; existe pero **es de otro** → 403.                                                                 |
+| ¿Y 422?                          | No lo usamos: toda validación es **400**.                                                                                                   |
+| ¿Un 500 con un mensaje útil?     | Nunca. Si el cliente puede corregirlo, no es 500: dale un 4xx.                                                                              |
+| ¿Login con email que no existe?  | **401** con el mismo mensaje que la contraseña mala (`"Email o contraseña incorrectos"`), para no revelar qué emails están registrados.     |
 
 ---
 

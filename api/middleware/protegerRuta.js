@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import Usuario from "../models/Usuario.js";
+import { Usuario } from "../models/index.js";
 import { OPCIONES_COOKIE } from "../helpers/tokens.js";
 
 export const protegerRuta = async (req, res, next) => {

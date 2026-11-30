@@ -1,5 +1,5 @@
 import db from "../config/db.js";
-import Usuario from "../models/Usuario.js";
+import { Usuario } from "../models/index.js";
 import usuarios from "./usuarios.js";
 
 const filtroSeeder = { email: usuarios.map((u) => u.email) };
@@ -9,9 +9,7 @@ const importarDatos = async () => {
     await db.authenticate();
     await db.sync();
 
-
     await Usuario.destroy({ where: filtroSeeder });
-
 
     await Usuario.bulkCreate(usuarios, { individualHooks: true });
     console.log("Datos importados correctamente");

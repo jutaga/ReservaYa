@@ -1,17 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, Card, Chip, Separator, Skeleton, Spinner, Switch, Tooltip, toast } from "@heroui/react";
+import { Button, Card, Chip, InputGroup, Label, ListBox, Select, Skeleton, Spinner, Switch, TextField, Tooltip, toast } from "@heroui/react";
 import { api } from "../api.js";
 import { hora, nombreDeporte, precio, TIPOS_IMAGEN } from "../sedes.js";
 import { Aviso, Boton, Confirmar, Icon } from "../components/ui.jsx";
 import { FormCancha, FormSede } from "../components/FormulariosSede.jsx";
 
+const TODAS = "todas";
+
+// Para buscar sin importar mayúsculas ni tildes: "Medellín" → "medellin"
+const normalizar = (texto = "") => texto.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
 // Panel del admin: sus sedes (GET /api/admin/sedes), cada una con su foto y sus canchas.
+// Con muchas sedes, cada una es una fila compacta: se despliega (de una en una) para gestionar foto y canchas.
+// La búsqueda y el filtro por ciudad son locales: /admin/sedes ya trae todas las sedes del admin.
 export default function PanelAdmin() {
   const [estado, setEstado] = useState({ cargando: true, sedes: [] });
   const [formSede, setFormSede] = useState(null); // { sede } | null
   const [formCancha, setFormCancha] = useState(null); // { sede, cancha } | null
   const [confirmar, setConfirmar] = useState(null);
+  const [abierta, setAbierta] = useState(null); // id de la sede desplegada
+  const [busqueda, setBusqueda] = useState("");
+  const [ciudad, setCiudad] = useState(TODAS);
 
   const cargar = useCallback(async () => {
     try {
@@ -44,6 +56,26 @@ export default function PanelAdmin() {
   });
 
   const { cargando, sedes, error } = estado;
+
+  // Ciudades de las sedes del admin, para el filtro (en orden alfabético)
+  const ciudades = useMemo(() => [...new Set(sedes.map((s) => s.ciudad))].sort((a, b) => a.localeCompare(b, "es")), [sedes]);
+
+  const visibles = useMemo(() => {
+    const texto = normalizar(busqueda.trim());
+    return sedes.filter((s) =>
+      (ciudad === TODAS || s.ciudad === ciudad) &&
+      (!texto || normalizar(s.nombre).includes(texto) || normalizar(s.direccion).includes(texto)));
+  }, [sedes, busqueda, ciudad]);
+
+  const hayFiltros = busqueda.trim() !== "" || ciudad !== TODAS;
+  const quitarFiltros = () => { setBusqueda(""); setCiudad(TODAS); };
+
+  // Al crear una sede se quitan los filtros y se despliega, para que se vea dónde quedó
+  const alGuardarSede = (creando) => async (guardada) => {
+    await cargar();
+    if (creando && guardada?.id) { quitarFiltros(); setAbierta(guardada.id); }
+  };
+
   return (
     <div className="contenedor py-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -57,8 +89,45 @@ export default function PanelAdmin() {
 
       {error && <div className="mt-5"><Aviso error={error} /></div>}
 
-      <div className="mt-6 grid gap-6">
-        {cargando && [1, 2].map((k) => <Skeleton key={k} className="h-56 w-full rounded-2xl" />)}
+      {sedes.length > 0 && (
+        <div className="mt-6 grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center">
+          <TextField aria-label="Buscar por nombre o dirección" variant="secondary" value={busqueda} onChange={setBusqueda}>
+            <InputGroup variant="secondary">
+              <InputGroup.Prefix><Icon name="search" size={16} /></InputGroup.Prefix>
+              <InputGroup.Input type="search" placeholder="Buscar por nombre o dirección" className="min-w-0 flex-1" />
+            </InputGroup>
+          </TextField>
+          <Select aria-label="Ciudad" variant="secondary" value={ciudad} onChange={(v) => setCiudad(v ?? TODAS)}>
+            <Label className="sr-only">Ciudad</Label>
+            <Select.Trigger>
+              <Select.Value />
+              <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+              <ListBox>
+                <ListBox.Item id={TODAS} textValue="Todas las ciudades">Todas las ciudades<ListBox.ItemIndicator /></ListBox.Item>
+                {ciudades.map((c) => (
+                  <ListBox.Item key={c} id={c} textValue={c}>{c}<ListBox.ItemIndicator /></ListBox.Item>
+                ))}
+              </ListBox>
+            </Select.Popover>
+          </Select>
+        </div>
+      )}
+
+      {sedes.length > 0 && (
+        <p className="mt-3 text-sm text-muted" aria-live="polite">
+          {hayFiltros ? `${visibles.length} de ${plural(sedes.length, "sede", "sedes")}` : plural(sedes.length, "sede", "sedes")}
+          {hayFiltros && <> · <button type="button" onClick={quitarFiltros} className="font-medium text-accent hover:underline">Quitar filtros</button></>}
+        </p>
+      )}
+
+      <div className="mt-3 grid gap-6">
+        {cargando && (
+          <Card className="gap-0 p-0">
+            {[1, 2, 3, 4].map((k) => <Skeleton key={k} className="m-4 h-12 rounded-xl" />)}
+          </Card>
+        )}
 
         {!cargando && !error && sedes.length === 0 && (
           <Card className="grid justify-items-center gap-3 px-6 py-14 text-center">
@@ -69,21 +138,36 @@ export default function PanelAdmin() {
           </Card>
         )}
 
-        {sedes.map((sede) => (
-          <TarjetaSede key={sede.id} sede={sede} onCambio={cargar}
-            onEditar={() => setFormSede({ sede })}
-            onEliminar={() => eliminar(`¿Eliminar ${sede.nombre}?`,
-              `${textoBorrarSede(sede)} No se puede deshacer.`,
-              `/sedes/${sede.id}`, "Sede eliminada.")}
-            onNuevaCancha={() => setFormCancha({ sede, cancha: null })}
-            onEditarCancha={(cancha) => setFormCancha({ sede, cancha })}
-            onEliminarCancha={(cancha) => eliminar(`¿Eliminar ${cancha.nombre}?`,
-              "Si solo quieres que no se pueda reservar, desactívala en lugar de borrarla.",
-              `/canchas/${cancha.id}`, "Cancha eliminada.")} />
-        ))}
+        {sedes.length > 0 && visibles.length === 0 && (
+          <Card className="grid justify-items-center gap-2 px-6 py-10 text-center">
+            <p className="font-semibold">Ninguna sede coincide con la búsqueda</p>
+            <Button variant="secondary" size="sm" onPress={quitarFiltros}>Quitar filtros</Button>
+          </Card>
+        )}
+
+        {visibles.length > 0 && (
+          <Card className="gap-0 overflow-hidden p-0">
+            <ul className="divide-y divide-separator">
+              {visibles.map((sede) => (
+                <FilaSede key={sede.id} sede={sede} onCambio={cargar}
+                  abierta={abierta === sede.id}
+                  onAlternar={() => setAbierta((id) => (id === sede.id ? null : sede.id))}
+                  onEditar={() => setFormSede({ sede })}
+                  onEliminar={() => eliminar(`¿Eliminar ${sede.nombre}?`,
+                    `${textoBorrarSede(sede)} No se puede deshacer.`,
+                    `/sedes/${sede.id}`, "Sede eliminada.")}
+                  onNuevaCancha={() => setFormCancha({ sede, cancha: null })}
+                  onEditarCancha={(cancha) => setFormCancha({ sede, cancha })}
+                  onEliminarCancha={(cancha) => eliminar(`¿Eliminar ${cancha.nombre}?`,
+                    "Si solo quieres que no se pueda reservar, desactívala en lugar de borrarla.",
+                    `/canchas/${cancha.id}`, "Cancha eliminada.")} />
+              ))}
+            </ul>
+          </Card>
+        )}
       </div>
 
-      <FormSede abierto={!!formSede} sede={formSede?.sede} onCerrar={() => setFormSede(null)} onGuardada={cargar} />
+      <FormSede abierto={!!formSede} sede={formSede?.sede} onCerrar={() => setFormSede(null)} onGuardada={alGuardarSede(!formSede?.sede)} />
       <FormCancha abierto={!!formCancha} sede={formCancha?.sede} cancha={formCancha?.cancha} onCerrar={() => setFormCancha(null)} onGuardada={cargar} />
       <Confirmar pedir={confirmar} onCerrar={() => setConfirmar(null)} />
     </div>
@@ -97,58 +181,83 @@ function textoBorrarSede(sede) {
   return partes.length ? `Se borrarán también ${partes.join(" y ")}.` : "";
 }
 
-function TarjetaSede({ sede, onCambio, onEditar, onEliminar, onNuevaCancha, onEditarCancha, onEliminarCancha }) {
+// Una sede = una fila: miniatura, nombre, ciudad, horario y resumen de canchas.
+// El botón de la fila despliega debajo la foto y las canchas (aria-expanded para lectores de pantalla).
+function FilaSede({ sede, abierta, onAlternar, onCambio, onEditar, onEliminar, onNuevaCancha, onEditarCancha, onEliminarCancha }) {
   const canchas = sede.canchas ?? [];
+  const activas = canchas.filter((c) => c.activa).length;
+  const idPanel = `sede-${sede.id}`;
+  const resumen = canchas.length === 0 ? "Sin canchas" : `${plural(canchas.length, "cancha", "canchas")} · ${plural(activas, "activa", "activas")}`;
+
   return (
-    <Card className="gap-0 overflow-hidden p-0">
-      <div className="grid gap-5 p-5 sm:grid-cols-[220px_minmax(0,1fr)]">
-        <FotoSede sede={sede} onCambio={onCambio} />
-        <div className="grid min-w-0 content-start gap-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="text-xl font-semibold [overflow-wrap:anywhere]">{sede.nombre}</h2>
-              <p className="flex items-center gap-1.5 text-muted"><Icon name="pin" size={15} className="shrink-0" /> {sede.direccion} · {sede.ciudad}</p>
-            </div>
-            <div className="flex gap-1">
-              <Tooltip delay={300}>
-                <Link to={`/sedes/${sede.id}`} aria-label={`Ver la ficha pública de ${sede.nombre}`}
-                  className="grid size-9 place-items-center rounded-lg text-muted hover:bg-default hover:text-foreground">
-                  <Icon name="external" size={17} />
-                </Link>
-                <Tooltip.Content>Ver ficha pública</Tooltip.Content>
-              </Tooltip>
-              <Button variant="ghost" size="sm" onPress={onEditar}><Icon name="edit" size={16} /> Editar</Button>
-              <Button variant="ghost" size="sm" isIconOnly aria-label={`Eliminar ${sede.nombre}`} onPress={onEliminar} className="text-danger">
-                <Icon name="trash" size={16} />
-              </Button>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            <span className="flex items-center gap-1.5"><Icon name="clock" size={15} className="text-muted" /> {hora(sede.horaApertura)} – {hora(sede.horaCierre)}</span>
-            <span className="flex items-center gap-1.5"><Icon name="phone" size={15} className="text-muted" /> {sede.telefono || <span className="text-muted">Sin teléfono</span>}</span>
-          </div>
+    <li>
+      <div className={`flex items-center gap-2 px-3 py-2.5 sm:px-4 ${abierta ? "bg-surface-secondary/60" : ""}`}>
+        <button type="button" onClick={onAlternar} aria-expanded={abierta} aria-controls={idPanel}
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-1 text-start hover:bg-default/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+          <Icon name="chevron" size={16} className={`shrink-0 text-muted transition-transform ${abierta ? "" : "-rotate-90"}`} />
+          <span className="grid h-11 w-14 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface-secondary text-muted">
+            {sede.imagen ? <img src={sede.imagen} alt="" className="size-full object-cover" loading="lazy" /> : <Icon name="image" size={18} />}
+          </span>
+          <span className="grid min-w-0 gap-0.5">
+            <span className="truncate font-semibold">{sede.nombre}</span>
+            <span className="truncate text-sm text-muted">
+              {sede.ciudad} · {hora(sede.horaApertura)}–{hora(sede.horaCierre)} · {resumen}
+            </span>
+          </span>
+        </button>
+        {activas === 0 && (
+          <Chip size="sm" variant="soft" color="warning" className="shrink-0 max-md:hidden">No sale en el catálogo</Chip>
+        )}
+        <div className="flex shrink-0 items-center">
+          <Tooltip delay={300}>
+            <Link to={`/sedes/${sede.id}`} aria-label={`Ver la ficha pública de ${sede.nombre}`}
+              className="grid size-9 place-items-center rounded-lg text-muted hover:bg-default hover:text-foreground max-sm:hidden">
+              <Icon name="external" size={17} />
+            </Link>
+            <Tooltip.Content>Ver ficha pública</Tooltip.Content>
+          </Tooltip>
+          <Button variant="ghost" size="sm" isIconOnly aria-label={`Editar ${sede.nombre}`} onPress={onEditar}><Icon name="edit" size={16} /></Button>
+          <Button variant="ghost" size="sm" isIconOnly aria-label={`Eliminar ${sede.nombre}`} onPress={onEliminar} className="text-danger">
+            <Icon name="trash" size={16} />
+          </Button>
         </div>
       </div>
 
-      <Separator />
-      <div className="grid gap-2 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold">Canchas <span className="font-normal text-muted">({canchas.length})</span></h3>
-          <Button variant="secondary" size="sm" onPress={onNuevaCancha}><Icon name="plus" size={15} /> Nueva cancha</Button>
+      {abierta && (
+        <div id={idPanel} className="grid gap-5 border-t border-separator bg-surface-secondary/30 p-4 sm:grid-cols-[200px_minmax(0,1fr)] sm:p-5">
+          <FotoSede sede={sede} onCambio={onCambio} />
+          <div className="grid min-w-0 content-start gap-3">
+            <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+              <span className="flex items-center gap-1.5"><Icon name="pin" size={15} className="text-muted" /> {sede.direccion} · {sede.ciudad}</span>
+              <span className="flex items-center gap-1.5"><Icon name="phone" size={15} className="text-muted" /> {sede.telefono || <span className="text-muted">Sin teléfono</span>}</span>
+              <Link to={`/sedes/${sede.id}`} className="flex items-center gap-1.5 text-accent hover:underline sm:hidden">
+                <Icon name="external" size={15} /> Ficha pública
+              </Link>
+            </div>
+            {activas === 0 && (
+              <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning-soft-foreground md:hidden">
+                No sale en el catálogo hasta que tenga al menos una cancha activa.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold">Canchas <span className="font-normal text-muted">({canchas.length})</span></h3>
+              <Button variant="secondary" size="sm" onPress={onNuevaCancha}><Icon name="plus" size={15} /> Nueva cancha</Button>
+            </div>
+            {canchas.length === 0 ? (
+              <p className="rounded-xl bg-surface-secondary px-4 py-5 text-center text-sm text-muted">
+                Sin canchas todavía. La sede no aparece en el catálogo hasta que tenga al menos una activa.
+              </p>
+            ) : (
+              <ul className="grid divide-y divide-separator">
+                {canchas.map((c) => (
+                  <FilaCancha key={c.id} cancha={c} onCambio={onCambio} onEditar={() => onEditarCancha(c)} onEliminar={() => onEliminarCancha(c)} />
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
-        {canchas.length === 0 ? (
-          <p className="rounded-xl bg-surface-secondary px-4 py-5 text-center text-sm text-muted">
-            Sin canchas todavía. La sede no aparece en el catálogo hasta que tenga al menos una activa.
-          </p>
-        ) : (
-          <ul className="grid divide-y divide-separator">
-            {canchas.map((c) => (
-              <FilaCancha key={c.id} cancha={c} onCambio={onCambio} onEditar={() => onEditarCancha(c)} onEliminar={() => onEliminarCancha(c)} />
-            ))}
-          </ul>
-        )}
-      </div>
-    </Card>
+      )}
+    </li>
   );
 }
 

@@ -41,4 +41,6 @@ const eliminarCancha = async (req, res) => {
   res.status(200).json({ mensaje: "Cancha eliminada" });
 };
 
+
+
 export { crearCancha, actualizarCancha, eliminarCancha };

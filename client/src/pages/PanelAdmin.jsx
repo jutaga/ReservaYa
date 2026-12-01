@@ -218,7 +218,10 @@ function FilaCancha({ cancha, onCambio, onEditar, onEliminar }) {
         <p className="text-sm text-muted">{nombreDeporte(cancha.deporte)}{cancha.superficie ? ` · ${cancha.superficie}` : ""}</p>
       </div>
       <span className="font-semibold tabular-nums text-foreground">{precio(cancha.precioHora)}<span className="text-sm font-normal text-muted"> / hora</span></span>
-      {!cancha.activa && <Chip size="sm" variant="soft">Inactiva</Chip>}
+      {/* Siempre una etiqueta y con ancho fijo: al cambiar de estado no se mueve nada de la fila */}
+      <Chip size="sm" variant="soft" color={cancha.activa ? "success" : "default"} className="w-[4.75rem] justify-center">
+        {cancha.activa ? "Activa" : "Inactiva"}
+      </Chip>
       <div className="ms-auto flex items-center gap-1">
         <Switch size="sm" isSelected={cancha.activa} onChange={alternar} isDisabled={guardando} aria-label={`${cancha.nombre} activa`}>
           <Switch.Content><Switch.Control><Switch.Thumb /></Switch.Control></Switch.Content>

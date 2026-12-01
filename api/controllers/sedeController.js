@@ -160,8 +160,25 @@ const listarSedes = async (req, res) => {
     attributes: ["id", "nombre", "ciudad", "imagen"],
   });
 
+  const ids = rows.map((s) => s.id);
+
+  const canchas = await Cancha.findAll({
+    where: { sedeId: ids, activa: true },
+    attributes: ["sedeId", "deporte", "precioHora"],
+  });
+
+  const sedes = rows.map((sede) => {
+    const suyas = canchas.filter((c) => c.sedeId === sede.id);
+
+    const deportes = [...new Set(suyas.map((c) => c.deporte))];
+
+    const precioDesde = Math.min(...suyas.map((c) => Number(c.precioHora))).toFixed(2);
+
+    return { ...sede.toJSON(), deportes, precioDesde };
+  });
+
   return res.status(200).json({
-    sedes: rows,
+    sedes,
     total: count,
     pagina,
     paginas: Math.ceil(count / limite),

@@ -34,7 +34,7 @@ router.post(
   crearCancha,
 );
 
-router.get("/:id", obtenerSede)
+router.get("/:id", obtenerSede);
 
  router.post("/:id/imagen", protegerRuta, soloRol("admin"), sedePropia, subirImagen.single("imagen"), subirImagenSede);
 

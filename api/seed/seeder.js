@@ -1,5 +1,6 @@
 import db from "../config/db.js";
-import { Usuario } from "../models/index.js";
+import { Cancha, Sede, Usuario } from "../models/index.js";
+import sedes from "./sedes.js";
 import usuarios from "./usuarios.js";
 
 const filtroSeeder = { email: usuarios.map((u) => u.email) };
@@ -12,6 +13,12 @@ const importarDatos = async () => {
     await Usuario.destroy({ where: filtroSeeder });
 
     await Usuario.bulkCreate(usuarios, { individualHooks: true });
+    
+    for (const { emailAdmin, ...sede } of sedes) {
+      const admin = await Usuario.findOne({ where: { email: emailAdmin } });
+      await Sede.create({ ...sede, usuarioId: admin.id }, { include: [Cancha] });
+    }
+
     console.log("Datos importados correctamente");
     process.exit(0);
   } catch (error) {

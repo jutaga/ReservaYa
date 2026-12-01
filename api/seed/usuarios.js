@@ -11,6 +11,13 @@ const usuarios = [
     rol: "admin",
   },
   {
+    nombre: "Admin Dos",
+    email: "admin2@reservaya.test",
+    confirmado: true,
+    password: PASSWORD_PRUEBA,
+    rol: "admin",
+  },
+  {
     nombre: "Ana Gómez",
     email: "ana@reservaya.test",
     confirmado: true,

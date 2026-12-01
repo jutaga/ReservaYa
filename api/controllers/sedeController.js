@@ -1,4 +1,20 @@
+import path from "path";
 import { Cancha, Sede, Usuario } from "../models/index.js";
+import { unlink } from "fs/promises";
+
+// Recibe la URL guardada en la BD ("/uploads/abc.png") y borra ese archivo del disco.
+const borrarImagen = async (url) => {
+  if (!url) return; // la sede no tenía foto: nada que borrar
+
+  // controllers/ → ".." → api/ → uploads/abc.png
+  const ruta = path.join(import.meta.dirname, "..", url);
+
+  try {
+    await unlink(ruta);
+  } catch (err) {
+    if (err.code !== "ENOENT") throw err; // ENOENT = el archivo ya no existía, se ignora
+  }
+};
 
 // POST /api/sedes (solo admin)
 // Antes de llegar aquí ya pasaron: protegerRuta (401) → soloRol (403) → validarSede + validarCampos (400).
@@ -64,6 +80,8 @@ const actualizarSede = async (req, res) => {
 const eliminarSede = async (req, res) => {
   await req.sede.destroy();
 
+  await borrarImagen(req.sede.imagen);
+
   res.status(200).json({ mensaje: "Sede eliminada" });
 };
 
@@ -91,4 +109,18 @@ const obtenerSede = async (req, res) => {
   return res.status(200).json(sede);
 };
 
-export { crearSede, listarMisSedes, actualizarSede, eliminarSede, obtenerSede };
+const subirImagenSede = async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: "No se envió ninguna imagen" });
+
+  const anteriorImagen = req.sede.imagen;
+
+  req.sede.imagen = "/uploads/" + req.file.filename;
+
+  await req.sede.save();
+
+  await borrarImagen(anteriorImagen);
+
+  return res.status(200).json({ imagen: req.sede.imagen });
+};
+
+export { crearSede, listarMisSedes, actualizarSede, eliminarSede, obtenerSede, subirImagenSede };

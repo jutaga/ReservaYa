@@ -1,3 +1,5 @@
+import multer from "multer";
+
 // 404: ninguna ruta anterior respondió a esta petición.
 // Se registra en index.js DESPUÉS de todas las rutas: si la petición llega aquí, es que la ruta no existe.
 export const noEncontrado = (req, res) => {
@@ -10,6 +12,20 @@ export const noEncontrado = (req, res) => {
 export const manejarErrores = (err, req, res, next) => {
   // El error completo (con stack) solo va a la consola del servidor; el cliente nunca lo ve
   console.error("❌", err);
+
+  if (err instanceof multer.MulterError) {
+    // Manejar errores específicos de Multer
+    if (err.code === "LIMIT_FILE_SIZE") {
+      return res.status(400).json({ error: "La imagen no puede pesar más de 2 MB." });
+    }
+
+    if (err.code === "LIMIT_UNEXPECTED_FILE") {
+      return res.status(400).json({ error: "Envía una sola imagen en el campo imagen" });
+    }
+
+    // Otros errores de Multer pueden manejarse aquí si es necesario
+    return res.status(400).json({ error: err.message });
+  }
 
   // Si el error trae su propio código se respeta; si no, es un fallo nuestro: 500.
   // Ejemplos: express.json() pone 400 (JSON mal formado) o 413 (body muy grande);

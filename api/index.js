@@ -1,4 +1,5 @@
 import db from "./config/db.js";
+import path from "path";
 import cookieParser from "cookie-parser";
 import express from "express";
 import router from "./routes/routes.js";
@@ -38,6 +39,8 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/sedes", sedeRoutes)
 
 app.use("/api/canchas", canchaRoutes)
+
+app.use("/uploads", express.static(path.join(import.meta.dirname, "uploads")))
 
 // Manejo de errores: SIEMPRE después de todas las rutas
 app.use(noEncontrado); // 404 si ninguna ruta respondió

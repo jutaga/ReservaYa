@@ -1,4 +1,4 @@
-import { Sede } from "../models/index.js";
+import { Cancha, Sede, Usuario } from "../models/index.js";
 
 // POST /api/sedes (solo admin)
 // Antes de llegar aquí ya pasaron: protegerRuta (401) → soloRol (403) → validarSede + validarCampos (400).
@@ -29,9 +29,16 @@ const listarMisSedes = async (req, res) => {
     where: {
       usuarioId,
     },
+    include: [
+      {
+        model: Cancha,
+        required: false,
+      },
+    ],
     order: [
-      ["createdAt", "DESC"],
       ["id", "DESC"],
+      ["createdAt", "DESC"],
+      [Cancha, "nombre", "ASC"],
     ],
   });
 
@@ -60,4 +67,28 @@ const eliminarSede = async (req, res) => {
   res.status(200).json({ mensaje: "Sede eliminada" });
 };
 
-export { crearSede, listarMisSedes, actualizarSede, eliminarSede };
+const obtenerSede = async (req, res) => {
+  const sedeId = req.params.id;
+
+  if (!/^\d+$/.test(sedeId)) return res.status(404).json({ error: "Sede no encontrada" });
+
+  const sede = await Sede.findByPk(sedeId, {
+    attributes: { exclude: ["usuarioId"] },
+    include: [
+      {
+        model: Cancha,
+        where: { activa: true },
+        required: false,
+        attributes: ["id", "nombre", "deporte", "superficie", "precioHora"],
+      },
+      { model: Usuario, attributes: ["nombre"] },
+    ],
+    order: [[Cancha, "nombre", "ASC"]],
+  });
+
+  if (!sede) return res.status(404).json({ error: "Sede no encontrada" });
+
+  return res.status(200).json(sede);
+};
+
+export { crearSede, listarMisSedes, actualizarSede, eliminarSede, obtenerSede };

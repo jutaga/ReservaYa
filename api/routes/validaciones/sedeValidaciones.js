@@ -7,7 +7,7 @@ const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 // Texto obligatorio: existe, es texto, trim, no vacío y con máximo de caracteres.
 // etiqueta lleva el artículo ("El nombre", "La dirección") para que el mensaje
 // concuerde: "El nombre es obligatorio" / "La dirección es obligatoria".
-const reglaTextoObligatorio = (campo, etiqueta, max) => {
+export const reglaTextoObligatorio = (campo, etiqueta, max) => {
   const obligatorio = `${etiqueta} es ${etiqueta.startsWith("La ") ? "obligatoria" : "obligatorio"}`;
 
   return body(campo)

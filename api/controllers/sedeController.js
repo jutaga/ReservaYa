@@ -1,6 +1,8 @@
 import path from "path";
 import { Cancha, Sede, Usuario } from "../models/index.js";
 import { unlink } from "fs/promises";
+import { Op } from "sequelize";
+import { matchedData } from "express-validator";
 
 // Recibe la URL guardada en la BD ("/uploads/abc.png") y borra ese archivo del disco.
 const borrarImagen = async (url) => {
@@ -123,4 +125,55 @@ const subirImagenSede = async (req, res) => {
   return res.status(200).json({ imagen: req.sede.imagen });
 };
 
-export { crearSede, listarMisSedes, actualizarSede, eliminarSede, obtenerSede, subirImagenSede };
+const listarSedes = async (req, res) => {
+  const { ciudad, q, deporte, pagina = 1, limite = 10 } = matchedData(req);
+
+  const where = {};
+
+  if (ciudad) where.ciudad = ciudad;
+
+  if (q) where.nombre = { [Op.like]: `%${q}%` };
+
+  const include = [
+    {
+      model: Cancha,
+      where: { activa: true },
+      required: true,
+      attributes: [],
+    },
+  ];
+
+  if (deporte) include[0].where.deporte = deporte;
+
+  const offset = (pagina - 1) * limite;
+
+  const { count, rows } = await Sede.findAndCountAll({
+    where,
+    include,
+    order: [
+      ["nombre", "ASC"],
+      ["id", "ASC"],
+    ],
+    limit: limite,
+    distinct: true,
+    offset,
+    attributes: ["id", "nombre", "ciudad", "imagen"],
+  });
+
+  return res.status(200).json({
+    sedes: rows,
+    total: count,
+    pagina,
+    paginas: Math.ceil(count / limite),
+  });
+};
+
+export {
+  crearSede,
+  listarMisSedes,
+  actualizarSede,
+  eliminarSede,
+  obtenerSede,
+  subirImagenSede,
+  listarSedes,
+};

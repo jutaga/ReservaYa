@@ -3,10 +3,11 @@ import { protegerRuta } from "../middleware/protegerRuta.js";
 import { soloRol } from "../middleware/soloRol.js";
 import { validarSede } from "./validaciones/sedeValidaciones.js";
 import { validarCampos } from "../middleware/validarCampos.js";
-import { actualizarSede, crearSede, eliminarSede, obtenerSede } from "../controllers/sedeController.js";
+import { actualizarSede, crearSede, eliminarSede, obtenerSede, subirImagenSede } from "../controllers/sedeController.js";
 import { sedePropia } from "../middleware/sedePropia.js";
 import { validarCancha } from "./validaciones/canchaValidaciones.js";
 import { crearCancha } from "../controllers/canchaController.js";
+import { subirImagen } from "../middleware/subirImagen.js";
 
 const router = express.Router();
 
@@ -34,5 +35,7 @@ router.post(
 );
 
 router.get("/:id", obtenerSede)
+
+ router.post("/:id/imagen", protegerRuta, soloRol("admin"), sedePropia, subirImagen.single("imagen"), subirImagenSede);
 
 export default router;

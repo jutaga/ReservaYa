@@ -13,7 +13,9 @@ export default function RutaProtegida({ rol, children }) {
   if (rol && usuario.rol !== rol) {
     return (
       <Vacio icono="shield" titulo="No tienes permiso" accion={<BotonLink to="/">Volver al inicio</BotonLink>}>
-        Esta sección es solo para administradores de sedes.
+        {rol === "admin"
+          ? "Esta sección es solo para administradores de sedes."
+          : "Esta sección es para clientes: las cuentas de admin no hacen reservas."}
       </Vacio>
     );
   }

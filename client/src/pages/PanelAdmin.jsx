@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Button, Card, Chip, InputGroup, Label, ListBox, Select, Skeleton, Spinner, Switch, TextField, Tooltip, toast } from "@heroui/react";
 import { api } from "../api.js";
 import { hora, nombreDeporte, precio, TIPOS_IMAGEN } from "../sedes.js";
-import { Aviso, Boton, Confirmar, Icon } from "../components/ui.jsx";
+import { Aviso, Boton, BotonLink, Confirmar, Icon } from "../components/ui.jsx";
 import { FormCancha, FormSede } from "../components/FormulariosSede.jsx";
 
 const TODAS = "todas";
@@ -84,7 +84,10 @@ export default function PanelAdmin() {
           <h1 className="text-3xl font-bold">Mis sedes</h1>
           <p className="text-muted">Tus sedes, su horario, su foto y sus canchas.</p>
         </div>
-        {sedes.length > 0 && <Boton onPress={() => setFormSede({ sede: null })}><Icon name="plus" size={16} /> Nueva sede</Boton>}
+        <div className="flex flex-wrap gap-2">
+          <BotonLink to="/admin/reservas" variante="secundario"><Icon name="calendar" size={16} /> Reservas</BotonLink>
+          {sedes.length > 0 && <Boton onPress={() => setFormSede({ sede: null })}><Icon name="plus" size={16} /> Nueva sede</Boton>}
+        </div>
       </div>
 
       {error && <div className="mt-5"><Aviso error={error} /></div>}

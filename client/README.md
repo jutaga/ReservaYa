@@ -34,20 +34,22 @@ npm run dev        # http://localhost:5173
 
 ## Pantallas
 
-| Ruta                                        | Acceso     | Endpoints que usa                                                                                                                                             |
-| ------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                                         | pública    | ninguno (buscador → `/sedes`)                                                                                                                                 |
-| `/sedes`                                    | pública    | `GET /api/sedes?ciudad&deporte&q&pagina&limite`                                                                                                               |
-| `/sedes/:id`                                | pública    | `GET /api/sedes/:id`                                                                                                                                          |
-| `/registro`                                 | pública    | `POST /api/auth/registro`                                                                                                                                     |
-| `/confirmar/:token` (enlace del email)      | pública    | `POST /api/auth/confirmar/:token`                                                                                                                             |
-| `/login`                                    | pública    | `POST /api/auth/login`                                                                                                                                        |
-| `/olvide-password`                          | pública    | `POST /api/auth/olvide-password`                                                                                                                              |
-| `/reset-password/:token` (enlace del email) | pública    | `GET` y `POST /api/auth/reset-password/:token`                                                                                                                |
-| `/perfil`                                   | con sesión | `GET /api/auth/perfil`, `POST /api/auth/logout`                                                                                                               |
-| `/admin` («Mis sedes»)                      | solo admin | `GET /api/admin/sedes`; `POST`, `PUT` y `DELETE` de sedes; `POST /api/sedes/:id/imagen`; `POST /api/sedes/:sedeId/canchas`; `PUT` y `DELETE /api/canchas/:id` |
+| Ruta                                                   | Acceso                          | Endpoints que usa                                                                                                                                             |
+| ------------------------------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                                    | pública                         | ninguno (buscador → `/sedes`)                                                                                                                                 |
+| `/sedes`                                               | pública                         | `GET /api/sedes?ciudad&deporte&q&pagina&limite`                                                                                                               |
+| `/sedes/:id` (y `?cancha=12` abre el modal de reserva) | pública; reservar, solo cliente | `GET /api/sedes/:id`, `GET /api/canchas/:id/disponibilidad?fecha`, `POST /api/reservas`                                                                       |
+| `/registro`                                            | pública                         | `POST /api/auth/registro`                                                                                                                                     |
+| `/confirmar/:token` (enlace del email)                 | pública                         | `POST /api/auth/confirmar/:token`                                                                                                                             |
+| `/login`                                               | pública                         | `POST /api/auth/login`                                                                                                                                        |
+| `/olvide-password`                                     | pública                         | `POST /api/auth/olvide-password`                                                                                                                              |
+| `/reset-password/:token` (enlace del email)            | pública                         | `GET` y `POST /api/auth/reset-password/:token`                                                                                                                |
+| `/perfil`                                              | con sesión                      | `GET /api/auth/perfil`, `POST /api/auth/logout`                                                                                                               |
+| `/admin` («Mis sedes»)                                 | solo admin                      | `GET /api/admin/sedes`; `POST`, `PUT` y `DELETE` de sedes; `POST /api/sedes/:id/imagen`; `POST /api/sedes/:sedeId/canchas`; `PUT` y `DELETE /api/canchas/:id` |
+| `/admin/reservas`                                      | solo admin                      | `GET /api/admin/reservas?fecha&sedeId`, `GET /api/admin/sedes`                                                                                                |
+| `/mis-reservas` (enlace del email de la reserva)       | solo cliente                    | `GET /api/reservas/mias?tipo`, `PATCH /api/reservas/:id/cancelar`                                                                                             |
 
-Si una ruta de la API todavía no existe, la pantalla muestra el error que devuelve la API (por ejemplo, «Ruta no encontrada»). Las pantallas del Sprint 2 están listas antes que su API, y cada una empieza a funcionar cuando la API implementa su ruta.
+Si una ruta de la API todavía no existe, la pantalla muestra el error que devuelve la API (por ejemplo, «Ruta no encontrada»). Las pantallas de cada sprint están listas antes que su API, y cada una empieza a funcionar cuando la API implementa su ruta.
 
 ## Cómo muestra los errores
 

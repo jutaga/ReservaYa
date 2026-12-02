@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Button, Card, Chip, Skeleton } from "@heroui/react";
 import { api } from "../api.js";
 import { DEPORTES, hora, nombreDeporte, precio } from "../sedes.js";
 import { Aviso, BotonLink, Icon, Vacio } from "../components/ui.jsx";
+import ReservarCancha from "../components/ReservarCancha.jsx";
 
 // Ficha pública de una sede: GET /api/sedes/:id (sus datos y sus canchas activas)
 export default function Sede() {
@@ -57,6 +58,11 @@ export default function Sede() {
 
 function Ficha({ sede }) {
   const canchas = sede.canchas ?? [];
+  // ?cancha=12 abre el modal de reserva: así, tras iniciar sesión, se vuelve justo a donde estabas
+  const [params, setParams] = useSearchParams();
+  const reservando = canchas.find((c) => String(c.id) === params.get("cancha")) ?? null;
+  const abrir = (c) => setParams({ cancha: c.id }, { replace: true });
+  const cerrar = () => setParams({}, { replace: true });
   const datos = [
     { icono: "pin", texto: `${sede.direccion} · ${sede.ciudad}` },
     { icono: "clock", texto: `Abierto de ${hora(sede.horaApertura)} a ${hora(sede.horaCierre)}` },
@@ -87,14 +93,16 @@ function Ficha({ sede }) {
                       <p className="text-sm text-muted">{nombreDeporte(c.deporte)}{c.superficie ? ` · ${c.superficie}` : ""}</p>
                     </div>
                     <p className="tabular-nums"><strong className="text-lg">{precio(c.precioHora)}</strong> <span className="text-sm text-muted">/ hora</span></p>
-                    <Button variant="secondary" size="sm" isDisabled aria-describedby="nota-reservas">Reservar</Button>
+                    <Button size="sm" onPress={() => abrir(c)} aria-label={`Reservar ${c.nombre}`}>
+                      <Icon name="calendar" size={16} /> Reservar
+                    </Button>
                   </Card>
                 </li>
               ))}
             </ul>
           )}
-          <p id="nota-reservas" className="mt-2 text-sm text-muted">Las reservas se abren en el Sprint 3.</p>
         </section>
+        <ReservarCancha sede={sede} cancha={reservando} onCerrar={cerrar} />
       </div>
 
       {/* En móvil va primero: si no, el nombre de la sede quedaría debajo de todas sus canchas */}

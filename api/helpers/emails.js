@@ -4,15 +4,19 @@ import { plantillaOlvidePassword } from "./plantillas/olvidePassword.js";
 
 const REMITENTE = '"ReservaYa" <no-reply@reservaya.com>';
 
+// En los tests (NODE_ENV=test) el email no sale: jsonTransport lo convierte en JSON y no se conecta
+// a nadie, así `npm test` no gasta la cuota de Mailtrap.
 const crearTransporte = () =>
-  nodemailer.createTransport({
-    host: process.env.EMAIL_HOST,
-    port: Number(process.env.EMAIL_PORT),
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_PASS,
-    },
-  });
+  process.env.NODE_ENV === "test"
+    ? nodemailer.createTransport({ jsonTransport: true })
+    : nodemailer.createTransport({
+        host: process.env.EMAIL_HOST,
+        port: Number(process.env.EMAIL_PORT),
+        auth: {
+          user: process.env.EMAIL_USER,
+          pass: process.env.EMAIL_PASS,
+        },
+      });
 
 export const emailRegistro = async ({ nombre, email, token }) => {
   const enlace = `${process.env.FRONTEND_URL}/confirmar/${token}`;

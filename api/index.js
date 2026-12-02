@@ -1,20 +1,8 @@
 import db from "./config/db.js";
-import path from "path";
-import cookieParser from "cookie-parser";
-import express from "express";
-import router from "./routes/routes.js";
-import authRoutes from "./routes/authRoutes.js";
-import adminRoutes from "./routes/adminRoutes.js";
-import sedeRoutes from "./routes/sedeRoutes.js";
-import canchaRoutes from "./routes/canchaRoutes.js";
-import { noEncontrado, manejarErrores } from "./middleware/errores.js";
+import app from "./app.js";
 
-//Crear el servidor
-const app = express();
-
-//habilitar Cookie Parser
-app.use(cookieParser());
-app.use(express.json());
+// Arranque del servidor: conectar a MySQL, sincronizar los modelos y escuchar en el puerto.
+// La configuración de Express (rutas, middlewares, errores) está en app.js.
 
 try {
   await db.authenticate();
@@ -25,26 +13,8 @@ try {
   process.exit(1);
 }
 
-//Routing
-
 //Definir un puerto y arrancar el servidor
 const PORT = Number(process.env.PORT) || 3000; // usa 3000 si PORT no está en el .env
-
-app.use("/api/", router);
-
-app.use("/api/auth/", authRoutes);
-
-app.use("/api/admin", adminRoutes);
-
-app.use("/api/sedes", sedeRoutes)
-
-app.use("/api/canchas", canchaRoutes)
-
-app.use("/uploads", express.static(path.join(import.meta.dirname, "uploads")))
-
-// Manejo de errores: SIEMPRE después de todas las rutas
-app.use(noEncontrado); // 404 si ninguna ruta respondió
-app.use(manejarErrores); // 500 si alguna ruta lanzó un error
 
 app.listen(PORT, (error) => {
   if (error) {

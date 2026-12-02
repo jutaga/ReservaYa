@@ -15,15 +15,17 @@ npm run db:importar    # crea las tablas e importa los usuarios de prueba
 npm run dev            # nodemon → http://localhost:3000
 ```
 
-| Script                 | Qué hace                                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------------------------- |
-| `npm run dev`          | arranca con nodemon (se reinicia al guardar)                                                      |
-| `npm start`            | arranca con node                                                                                  |
-| `npm run db:importar`  | sincroniza las tablas e importa los usuarios de `seed/usuarios.js` (si ya existen, los reemplaza) |
-| `npm run db:eliminar`  | borra los usuarios de prueba; sus sedes se borran con ellos (`ON DELETE CASCADE`)                 |
-| `npm run lint`         | ESLint (variables sin usar, imports que faltan…)                                                  |
-| `npm run format`       | formatea con Prettier                                                                             |
-| `npm run format:check` | comprueba el formato sin cambiar nada                                                             |
+| Script                                  | Qué hace                                                                                          |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `npm run dev`                           | arranca con nodemon (se reinicia al guardar)                                                      |
+| `npm start`                             | arranca con node                                                                                  |
+| `npm run db:importar`                   | sincroniza las tablas e importa los usuarios de `seed/usuarios.js` (si ya existen, los reemplaza) |
+| `npm run db:eliminar`                   | borra los usuarios de prueba; sus sedes se borran con ellos (`ON DELETE CASCADE`)                 |
+| `npm run lint`                          | ESLint (variables sin usar, imports que faltan…)                                                  |
+| `npm run format`                        | formatea con Prettier                                                                             |
+| `npm run format:check`                  | comprueba el formato sin cambiar nada                                                             |
+| `npm test`                              | tests automáticos (ver abajo)                                                                     |
+| `npm run test:uno -- test/auth.test.js` | un solo archivo de tests                                                                          |
 
 Variables del `.env` (ver `.env.example`):
 
@@ -45,6 +47,15 @@ Los crea `npm run db:importar`, ya confirmados. Solo para desarrollo en local.
 | `ana@reservaya.test`   | `password123` | cliente |
 | `luis@reservaya.test`  | `password123` | cliente |
 
+### Tests
+
+Los escribe y mantiene QA (Claude): sirven para revisar cada tarea y para detectar si algo que ya funcionaba se rompe. No hace falta que los toques, pero puedes ejecutarlos cuando quieras.
+
+- `npm test` carga `.env.test` antes que tu `.env`: usa la BD **`reservaya_test`**, que se vacía y se vuelve a crear en cada archivo. Tu BD de desarrollo no se toca.
+- Hace falta crear esa BD una vez en MySQL: `CREATE DATABASE reservaya_test;`.
+- Con `NODE_ENV=test` los emails usan `jsonTransport`: no salen hacia Mailtrap.
+- Los tests usan `app.js` directamente con supertest, sin arrancar el servidor (no hace falta tener `npm run dev` corriendo).
+
 ## Estructura
 
 ```
@@ -56,7 +67,9 @@ middleware/    protegerRuta, soloRol, sedePropia, validarCampos, errores
 models/        modelos de Sequelize; models/index.js los carga y define las relaciones
 routes/        routers de Express; routes/validaciones/ tiene las reglas de express-validator
 seed/          datos de prueba (npm run db:importar / db:eliminar)
-index.js       arranca el servidor y monta los routers
+test/          tests automáticos (node:test + supertest); helpers.js tiene las piezas comunes
+app.js         la app de Express: middlewares, routers y manejo de errores (sin arrancar)
+index.js       conecta a MySQL y arranca app.js en el puerto
 ```
 
 Orden de una ruta: **(`protegerRuta` → `soloRol` → `sedePropia`) → reglas de validación → `validarCampos` → controlador**.

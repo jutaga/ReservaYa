@@ -1,14 +1,88 @@
 import { matchedData } from "express-validator";
-import { Cancha, Sede } from "../models/index.js";
+import { Cancha, Reserva, Sede } from "../models/index.js";
+import { aHora, aMinutos, ahoraColombia, sePisan } from "../helpers/fechas.js";
 
+/**
+ * GET /api/canchas/:id/disponibilidad?fecha=AAAA-MM-DD (público)
+ *
+ * Devuelve los bloques de 1 hora de una cancha para un día, marcando cuáles se pueden reservar.
+ * Antes de llegar aquí ya pasaron: validarDisponibilidad + validarCampos (400 si la fecha falta,
+ * no es AAAA-MM-DD o ya pasó).
+ *
+ * Reglas:
+ * - Los bloques van desde la apertura de la sede, de 60 en 60, y solo si caben completos antes del cierre
+ *   (sede de 08:00 a 22:30 → el último bloque es 21:00–22:00).
+ * - Un bloque está ocupado si alguna reserva **confirmada** lo pisa. Tocarse en el borde no cuenta:
+ *   una reserva de 19:00 a 21:00 ocupa 19–20 y 20–21, pero no 18–19 ni 21–22.
+ * - Las reservas canceladas no ocupan nada: al cancelar, el horario vuelve a quedar libre solo.
+ * - Si la fecha es hoy (hora Colombia), los bloques que ya empezaron salen ocupados, aunque haya sido
+ *   hace un minuto: ya no se pueden reservar.
+ * - Las reservas se traen en una sola consulta para toda la cancha y el día (no una por bloque, evita el N+1).
+ *
+ * Todo se calcula en minutos desde las 00:00 (aMinutos/aHora) para comparar con números y no con strings.
+ *
+ * @param {import("express").Request} req  params.id = id de la cancha; query.fecha ya validada.
+ * @param {import("express").Response} res
+ * @returns {Promise<import("express").Response>}
+ *   - 200 `{ fecha, horas: [{ inicio: "HH:MM", fin: "HH:MM", libre: boolean }] }`
+ *   - 404 `{ error: "Cancha no encontrada" }` si el id no es numérico, no existe o la cancha está inactiva.
+ *
+ * @example
+ * // GET /api/canchas/104/disponibilidad?fecha=2026-12-05  (sede 06:00–23:00, reserva 20:00–23:00)
+ * // 200 → { fecha: "2026-12-05", horas: [
+ * //   { inicio: "06:00", fin: "07:00", libre: true },
+ * //   ...
+ * //   { inicio: "20:00", fin: "21:00", libre: false },
+ * //   { inicio: "21:00", fin: "22:00", libre: false },
+ * //   { inicio: "22:00", fin: "23:00", libre: false } ] }
+ */
 export const disponibilidad = async (req, res) => {
+  // Un id no numérico ("abc") no puede ser una cancha: 404 sin consultar la BD.
   if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ error: "Cancha no encontrada" });
 
+  // Se trae la sede junto con la cancha porque de ella salen los horarios de apertura y cierre.
   const cancha = await Cancha.findByPk(req.params.id, { include: Sede });
 
+  // Una cancha inactiva se trata como si no existiera: no se muestra ni se puede reservar.
   if (!cancha || !cancha.activa) return res.status(404).json({ error: "Cancha no encontrada" });
 
-  const { fecha, horas } = matchedData(req);
+  // matchedData devuelve la fecha ya validada (en Express 5 req.query no guarda lo que sanitiza el validador).
+  const { fecha } = matchedData(req);
+
+  // "06:00:00" → 360, "23:00:00" → 1380
+  const apertura = aMinutos(cancha.sede.horaApertura);
+  const cierre = aMinutos(cancha.sede.horaCierre);
+
+  // Bloques de 1 hora: solo se agrega uno si termina antes o justo en el cierre.
+  const bloques = [];
+  for (let inicio = apertura; inicio + 60 <= cierre; inicio += 60) {
+    bloques.push({ inicio, fin: inicio + 60 });
+  }
+
+  // Una sola consulta con todas las reservas confirmadas de esta cancha en ese día
+  // (usa el índice [canchaId, fecha] del modelo Reserva). Las canceladas quedan fuera.
+  const reservas = await Reserva.findAll({
+    where: { canchaId: cancha.id, fecha, estado: "confirmada" },
+    attributes: ["horaInicio", "horaFin"],
+  });
+
+  // Se pasan las reservas a minutos para poder compararlas con los bloques usando sePisan.
+  const ocupados = reservas.map((r) => ({ inicio: aMinutos(r.horaInicio), fin: aMinutos(r.horaFin) }));
+
+  // La hora actual de Colombia, no la del servidor (que puede estar en UTC).
+  const ahora = ahoraColombia();
+  const esHoy = fecha === ahora.fecha;
+
+  const horas = bloques.map((bloque) => {
+    // Ocupado si alguna reserva se cruza con el bloque (tocarse en el borde no cuenta).
+    const reservado = ocupados.some((o) => sePisan(bloque, o));
+
+    // Solo aplica hoy: con <=, el bloque de las 17:00 deja de estar libre a las 17:00 en punto.
+    const yaEmpezo = esHoy && bloque.inicio <= ahora.minutos;
+
+    // Libre solo si nadie lo reservó y todavía no empieza. Se responde en formato "HH:MM".
+    return { inicio: aHora(bloque.inicio), fin: aHora(bloque.fin), libre: !reservado && !yaEmpezo };
+  });
 
   return res.status(200).json({ fecha, horas });
 };

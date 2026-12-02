@@ -11,6 +11,8 @@ import Perfil from "./pages/Perfil.jsx";
 import PanelAdmin from "./pages/PanelAdmin.jsx";
 import Sedes from "./pages/Sedes.jsx";
 import Sede from "./pages/Sede.jsx";
+import MisReservas from "./pages/MisReservas.jsx";
+import ReservasAdmin from "./pages/ReservasAdmin.jsx";
 import NoEncontrado from "./pages/NoEncontrado.jsx";
 
 export default function App() {
@@ -27,6 +29,8 @@ export default function App() {
         <Route path="reset-password/:token" element={<ResetPassword />} />
         <Route path="perfil" element={<RutaProtegida><Perfil /></RutaProtegida>} />
         <Route path="admin" element={<RutaProtegida rol="admin"><PanelAdmin /></RutaProtegida>} />
+        <Route path="admin/reservas" element={<RutaProtegida rol="admin"><ReservasAdmin /></RutaProtegida>} />
+        <Route path="mis-reservas" element={<RutaProtegida rol="cliente"><MisReservas /></RutaProtegida>} />
         <Route path="*" element={<NoEncontrado />} />
       </Route>
     </Routes>

@@ -4,8 +4,9 @@ import { HORA } from "./sedeValidaciones.js";
 
 const FECHA_NO_VALIDA = "Fecha no válida (AAAA-MM-DD)";
 
-const reglaFecha = (ubicacion, campo) =>
-  ubicacion(campo)
+
+const reglaFecha = (ubicacion, campo, { permitirPasada = false } = {}) => {
+  const regla = ubicacion(campo)
     .exists({ values: "falsy" })
     .withMessage("La fecha es obligatoria")
     .bail()
@@ -16,10 +17,15 @@ const reglaFecha = (ubicacion, campo) =>
     .withMessage(FECHA_NO_VALIDA)
     .bail()
     .isISO8601({ strict: true })
-    .withMessage(FECHA_NO_VALIDA)
+    .withMessage(FECHA_NO_VALIDA);
+
+  if (permitirPasada) return regla;
+
+  return regla
     .bail()
     .custom((fecha) => fecha >= ahoraColombia().fecha)
     .withMessage("La fecha ya pasó");
+};
 
 // Entero del body dentro de un rango. El custom de tipo va antes del isInt:
 // si llega un array, isInt valida cada elemento y [2] pasaría.
@@ -65,4 +71,17 @@ export const validarMisReservas = [
     .bail()
     .isIn(["proximas", "pasadas"])
     .withMessage("Tipo no válido"),
+];
+
+export const validarReservasAdmin = [
+  reglaFecha(query, "fecha", { permitirPasada: true }),
+
+  query("sedeId")
+    .optional({ values: "falsy" })
+    .isString()
+    .withMessage("Sede no válida")
+    .bail()
+    .isInt({ min: 1 })
+    .withMessage("Sede no válida")
+    .toInt(),
 ];

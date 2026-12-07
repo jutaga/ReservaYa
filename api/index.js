@@ -7,7 +7,9 @@ import authRoutes from "./routes/authRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import sedeRoutes from "./routes/sedeRoutes.js";
 import canchaRoutes from "./routes/canchaRoutes.js";
+import reservaRoutes from "./routes/reservaRoutes.js";
 import { noEncontrado, manejarErrores } from "./middleware/errores.js";
+
 
 //Crear el servidor
 const app = express();
@@ -41,6 +43,8 @@ app.use("/api/sedes", sedeRoutes)
 app.use("/api/canchas", canchaRoutes)
 
 app.use("/uploads", express.static(path.join(import.meta.dirname, "uploads")))
+
+app.use("/api/reservas", reservaRoutes)
 
 // Manejo de errores: SIEMPRE después de todas las rutas
 app.use(noEncontrado); // 404 si ninguna ruta respondió

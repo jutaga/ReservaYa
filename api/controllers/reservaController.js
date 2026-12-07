@@ -67,7 +67,10 @@ export const disponibilidad = async (req, res) => {
   });
 
   // Se pasan las reservas a minutos para poder compararlas con los bloques usando sePisan.
-  const ocupados = reservas.map((r) => ({ inicio: aMinutos(r.horaInicio), fin: aMinutos(r.horaFin) }));
+  const ocupados = reservas.map((r) => ({
+    inicio: aMinutos(r.horaInicio),
+    fin: aMinutos(r.horaFin),
+  }));
 
   // La hora actual de Colombia, no la del servidor (que puede estar en UTC).
   const ahora = ahoraColombia();
@@ -85,4 +88,8 @@ export const disponibilidad = async (req, res) => {
   });
 
   return res.status(200).json({ fecha, horas });
+};
+
+export const crearReserva = async (req, res) => {
+  return res.status(200).json({});
 };

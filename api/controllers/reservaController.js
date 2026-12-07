@@ -4,6 +4,7 @@ import { aHora, aMinutos, ahoraColombia, sePisan } from "../helpers/fechas.js";
 import { Op } from "sequelize";
 import db from "../config/db.js";
 import { crearError } from "../helpers/errores.js";
+import { emailReserva } from "../helpers/emails.js";
 
 /**
  * GET /api/canchas/:id/disponibilidad?fecha=AAAA-MM-DD (público)
@@ -107,7 +108,9 @@ export const crearReserva = async (req, res) => {
     return res.status(400).json({ error: "Esa hora ya pasó" });
   }
 
-  const nuevaReserva = await db.transaction(async (t) => {
+
+  const { reserva, cancha } = await db.transaction(async (t) => {
+
     const cancha = await Cancha.findByPk(canchaId, {
       include: Sede,
       transaction: t,
@@ -143,7 +146,8 @@ export const crearReserva = async (req, res) => {
 
     const total = ((Math.round(Number(cancha.precioHora) * 100) * horas) / 100).toFixed(2);
 
-    return Reserva.create(
+    // Campos escritos a mano: total, estado y usuarioId nunca salen del body (mass assignment).
+    const reserva = await Reserva.create(
       {
         canchaId,
         usuarioId: req.usuario.id,
@@ -154,15 +158,30 @@ export const crearReserva = async (req, res) => {
       },
       { transaction: t },
     );
+
+    return { reserva, cancha };
   });
 
+  emailReserva({
+    email: req.usuario.email,
+    nombre: req.usuario.nombre,
+    sede: cancha.sede.nombre,
+    direccion: cancha.sede.direccion,
+    cancha: cancha.nombre,
+    fecha,
+    horaInicio: aHora(inicio),
+    horaFin: aHora(fin),
+    total: reserva.total,
+  }).catch((err) => console.error("❌ No se pudo enviar el email de reserva:", err));
+
+  // La respuesta se arma a mano: sin usuarioId, createdAt ni updatedAt.
   return res.status(201).json({
-    id: nuevaReserva.id,
+    id: reserva.id,
     canchaId,
     fecha,
     horaInicio: aHora(inicio),
     horaFin: aHora(fin),
-    estado: nuevaReserva.estado,
-    total: nuevaReserva.total,
+    estado: reserva.estado,
+    total: reserva.total,
   });
 };

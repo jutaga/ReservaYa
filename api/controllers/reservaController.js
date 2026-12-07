@@ -1,5 +1,5 @@
 import { matchedData } from "express-validator";
-import { Cancha, Reserva, Sede } from "../models/index.js";
+import { Cancha, Reserva, Sede, Usuario } from "../models/index.js";
 import { aHora, aMinutos, ahoraColombia, sePisan } from "../helpers/fechas.js";
 import { Op } from "sequelize";
 import db from "../config/db.js";
@@ -108,9 +108,7 @@ export const crearReserva = async (req, res) => {
     return res.status(400).json({ error: "Esa hora ya pasó" });
   }
 
-
   const { reserva, cancha } = await db.transaction(async (t) => {
-
     const cancha = await Cancha.findByPk(canchaId, {
       include: Sede,
       transaction: t,
@@ -186,7 +184,6 @@ export const crearReserva = async (req, res) => {
   });
 };
 
-
 export const misReservas = async (req, res) => {
   const { tipo = "proximas" } = matchedData(req);
 
@@ -234,7 +231,6 @@ export const misReservas = async (req, res) => {
   return res.status(200).json(respuesta);
 };
 
-
 export const cancelarReserva = async (req, res) => {
   const { reserva } = req;
 
@@ -262,4 +258,55 @@ export const cancelarReserva = async (req, res) => {
     estado: reserva.estado,
     total: reserva.total,
   });
+};
+
+export const reservasDeMisSedes = async (req, res) => {
+  const { fecha, sedeId } = matchedData(req);
+
+  if (sedeId) {
+    const sede = await Sede.findByPk(sedeId);
+
+    if (!sede) return res.status(404).json({ error: "Sede no encontrada" });
+
+    if (sede.usuarioId !== req.usuario.id) {
+      return res.status(403).json({ error: "No tienes permiso para esta acción" });
+    }
+  }
+
+  const reservas = await Reserva.findAll({
+    where: { fecha },
+    attributes: ["id", "fecha", "horaInicio", "horaFin", "estado", "total"],
+    include: [
+      {
+        model: Cancha,
+        attributes: ["id", "nombre"],
+        required: true,
+        include: {
+          model: Sede,
+          attributes: ["id", "nombre"],
+          where: { usuarioId: req.usuario.id, ...(sedeId && { id: sedeId }) },
+        },
+      },
+      {
+        model: Usuario,
+        attributes: ["nombre", "email", "telefono"],
+      },
+    ],
+    order: [
+      [Cancha, Sede, "nombre", "ASC"],
+      [Cancha, "nombre", "ASC"],
+      ["horaInicio", "ASC"],
+    ],
+  });
+
+  const respuesta = reservas.map((r) => {
+    const reserva = r.toJSON();
+    return {
+      ...reserva,
+      horaInicio: reserva.horaInicio.slice(0, 5),
+      horaFin: reserva.horaFin.slice(0, 5),
+    };
+  });
+
+  return res.status(200).json(respuesta);
 };

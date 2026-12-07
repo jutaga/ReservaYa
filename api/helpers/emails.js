@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import { plantillaConfirmarCuenta } from "./plantillas/confirmarCuenta.js";
 import { plantillaOlvidePassword } from "./plantillas/olvidePassword.js";
+import { plantillaReservaConfirmada } from "./plantillas/reservaConfirmada.js";
 
 const REMITENTE = '"ReservaYa" <no-reply@reservaya.com>';
 
@@ -41,6 +42,41 @@ export const emailOlvidePassword = async ({ nombre, email, token }) => {
     from: REMITENTE,
     to: email,
     subject: "Restablece tu contraseña de ReservaYa",
+    text,
+    html,
+  });
+};
+
+export const emailReserva = async ({
+  email,
+  nombre,
+  sede,
+  direccion,
+  cancha,
+  fecha,
+  horaInicio,
+  horaFin,
+  total,
+}) => {
+  const enlace = `${process.env.FRONTEND_URL}/mis-reservas`;
+
+  const { html, text } = plantillaReservaConfirmada({
+    nombre,
+    sede,
+    direccion,
+    cancha,
+    fecha,
+    horaInicio,
+    horaFin,
+    total,
+    enlace,
+  });
+
+  await crearTransporte().sendMail({
+    from: REMITENTE,
+    to: email,
+    // El asunto es texto plano (no HTML): no hace falta escaparlo.
+    subject: `Tu reserva en ${sede} está confirmada`,
     text,
     html,
   });

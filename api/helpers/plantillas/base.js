@@ -15,12 +15,25 @@ import { color, escaparHtml, fuente } from "./utils.js";
  * @param {string} opciones.previa      Texto que se ve junto al asunto en la bandeja de entrada.
  * @param {string} opciones.nombre      Nombre del usuario (se escapa).
  * @param {string[]} opciones.parrafos  Párrafos entre el saludo y el botón.
+ * @param {{ etiqueta: string, valor: string }[]} [opciones.detalles]
+ *   Ficha opcional de datos (etiqueta: valor) entre los párrafos y el botón. Se escapa aquí,
+ *   así que se pasan los textos tal cual, aunque vengan de la BD.
  * @param {string} opciones.textoBoton  Texto del botón.
  * @param {string} opciones.enlace      URL del botón.
  * @param {string} opciones.textoEnlace Frase que precede al enlace en la versión de texto plano.
  * @param {string} opciones.pie         Nota bajo la tarjeta.
  */
-export const crearEmailConEnlace = ({ titulo, previa, nombre, parrafos, textoBoton, enlace, textoEnlace, pie }) => {
+export const crearEmailConEnlace = ({
+  titulo,
+  previa,
+  nombre,
+  parrafos,
+  detalles = [],
+  textoBoton,
+  enlace,
+  textoEnlace,
+  pie,
+}) => {
   const e = {
     titulo: escaparHtml(titulo),
     previa: escaparHtml(previa),
@@ -38,6 +51,24 @@ export const crearEmailConEnlace = ({ titulo, previa, nombre, parrafos, textoBot
               </p>`,
     )
     .join("");
+
+  // Ficha de datos: una fila por detalle, etiqueta a la izquierda y valor a la derecha.
+  const filasDetalles = detalles
+    .map(
+      ({ etiqueta, valor }) => `
+                <tr>
+                  <td style="padding:6px 16px 6px 0; font-size:14px; color:${color.textoSuave}; white-space:nowrap; vertical-align:top;">${escaparHtml(etiqueta)}</td>
+                  <td style="padding:6px 0; font-size:15px; font-weight:600; color:${color.texto};">${escaparHtml(valor)}</td>
+                </tr>`,
+    )
+    .join("");
+
+  const htmlDetalles = detalles.length
+    ? `
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+                     style="margin:0 0 24px; padding:12px 16px; background-color:${color.fondo}; border:1px solid ${color.borde}; border-radius:8px;">${filasDetalles}
+              </table>`
+    : "";
 
   const html = `
 <!doctype html>
@@ -77,6 +108,7 @@ export const crearEmailConEnlace = ({ titulo, previa, nombre, parrafos, textoBot
                 Hola ${e.nombre},
               </p>
               ${htmlParrafos}
+              ${htmlDetalles}
 
               <!-- Botón: hecho con tabla porque Outlook no respeta padding ni border-radius en un <a> suelto -->
               <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px;">
@@ -117,9 +149,13 @@ export const crearEmailConEnlace = ({ titulo, previa, nombre, parrafos, textoBot
 </html>`;
 
   // Versión de texto plano: sin escapar, porque aquí no se interpreta HTML
+  const textoDetalles = detalles.length
+    ? `\n\n${detalles.map(({ etiqueta, valor }) => `${etiqueta}: ${valor}`).join("\n")}`
+    : "";
+
   const text = `Hola ${nombre},
 
-${parrafos.join("\n\n")}
+${parrafos.join("\n\n")}${textoDetalles}
 
 ${textoEnlace}
 ${enlace}

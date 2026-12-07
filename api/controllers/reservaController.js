@@ -185,3 +185,51 @@ export const crearReserva = async (req, res) => {
     total: reserva.total,
   });
 };
+
+
+export const misReservas = async (req, res) => {
+  const { tipo = "proximas" } = matchedData(req);
+
+  const ahora = ahoraColombia();
+  const hoy = ahora.fecha;
+  const ahoraHHMM = aHora(ahora.minutos);
+
+  const condiciones = {
+    proximas: {
+      [Op.or]: [{ fecha: { [Op.gt]: hoy } }, { fecha: hoy, horaFin: { [Op.gt]: ahoraHHMM } }],
+    },
+    pasadas: {
+      [Op.or]: [{ fecha: { [Op.lt]: hoy } }, { fecha: hoy, horaFin: { [Op.lte]: ahoraHHMM } }],
+    },
+  };
+
+  const direccion = tipo === "pasadas" ? "DESC" : "ASC";
+
+  const reservas = await Reserva.findAll({
+    where: { usuarioId: req.usuario.id, ...condiciones[tipo] },
+    attributes: ["id", "fecha", "horaInicio", "horaFin", "estado", "total"],
+    include: {
+      model: Cancha,
+      attributes: ["id", "nombre", "deporte"],
+      include: {
+        model: Sede,
+        attributes: ["id", "nombre", "direccion", "ciudad"],
+      },
+    },
+    order: [
+      ["fecha", direccion],
+      ["horaInicio", direccion],
+    ],
+  });
+
+  const respuesta = reservas.map((r) => {
+    const reserva = r.toJSON();
+    return {
+      ...reserva,
+      horaInicio: reserva.horaInicio.slice(0, 5),
+      horaFin: reserva.horaFin.slice(0, 5),
+    };
+  });
+
+  return res.status(200).json(respuesta);
+};

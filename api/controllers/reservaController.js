@@ -233,3 +233,33 @@ export const misReservas = async (req, res) => {
 
   return res.status(200).json(respuesta);
 };
+
+
+export const cancelarReserva = async (req, res) => {
+  const { reserva } = req;
+
+  if (reserva.estado === "cancelada") {
+    return res.status(409).json({ error: "La reserva ya está cancelada" });
+  }
+
+  const ahora = ahoraColombia();
+  const dias = (Date.parse(reserva.fecha) - Date.parse(ahora.fecha)) / 86_400_000;
+  const faltan = dias * 1440 + aMinutos(reserva.horaInicio) - ahora.minutos;
+
+  if (faltan < 120) {
+    return res.status(409).json({ error: "Solo puedes cancelar hasta 2 horas antes" });
+  }
+
+  reserva.estado = "cancelada";
+  await reserva.save();
+
+  return res.status(200).json({
+    id: reserva.id,
+    canchaId: reserva.canchaId,
+    fecha: reserva.fecha,
+    horaInicio: reserva.horaInicio.slice(0, 5),
+    horaFin: reserva.horaFin.slice(0, 5),
+    estado: reserva.estado,
+    total: reserva.total,
+  });
+};

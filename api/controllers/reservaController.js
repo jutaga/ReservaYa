@@ -1,6 +1,7 @@
 import { matchedData } from "express-validator";
 import { Cancha, Reserva, Sede } from "../models/index.js";
 import { aHora, aMinutos, ahoraColombia, sePisan } from "../helpers/fechas.js";
+import { Op } from "sequelize";
 
 /**
  * GET /api/canchas/:id/disponibilidad?fecha=AAAA-MM-DD (público)
@@ -91,5 +92,62 @@ export const disponibilidad = async (req, res) => {
 };
 
 export const crearReserva = async (req, res) => {
-  return res.status(200).json({});
+  const { canchaId, fecha, horaInicio, horas } = matchedData(req);
+
+  // Se trae la sede junto con la cancha porque de ella salen los horarios de apertura y cierre.
+  const cancha = await Cancha.findByPk(canchaId, { include: Sede });
+
+  // Una cancha inactiva se trata como si no existiera: no se muestra ni se puede reservar.
+  if (!cancha || !cancha.activa) return res.status(404).json({ error: "Cancha no encontrada" });
+
+  // "06:00:00" → 360, "23:00:00" → 1380
+  const apertura = aMinutos(cancha.sede.horaApertura);
+  const cierre = aMinutos(cancha.sede.horaCierre);
+
+  const inicio = aMinutos(horaInicio);
+  const fin = inicio + horas * 60;
+
+  // La hora actual de Colombia, no la del servidor (que puede estar en UTC).
+  const ahora = ahoraColombia();
+  const esHoy = fecha === ahora.fecha;
+
+  if (inicio < apertura || (inicio - apertura) % 60 !== 0)
+    return res.status(400).json({ error: "La hora de inicio no es válida para esta sede" });
+
+  if (fin > cierre) return res.status(400).json({ error: "El turno termina después del cierre" });
+
+  if (esHoy && inicio <= ahora.minutos) return res.status(400).json({ error: "Esa hora ya pasó" });
+
+  const reserva = await Reserva.findOne({
+    where: {
+      canchaId,
+      fecha,
+      estado: "confirmada",
+      horaInicio: { [Op.lt]: aHora(fin) },
+      horaFin: { [Op.gt]: aHora(inicio) },
+    },
+  });
+
+  if (reserva) return res.status(409).json({ error: "Ese horario ya está reservado" });
+
+  const total = ((Math.round(Number(cancha.precioHora) * 100) * horas) / 100).toFixed(2);
+
+  const nuevaReserva = await Reserva.create({
+    canchaId,
+    usuarioId: req.usuario.id,
+    fecha,
+    horaInicio: aHora(inicio),
+    horaFin: aHora(fin),
+    total,
+  });
+
+   return res.status(201).json({
+    id: nuevaReserva.id,
+    canchaId,
+    fecha,
+    horaInicio: aHora(inicio),
+    horaFin: aHora(fin),
+    estado: nuevaReserva.estado,
+    total,
+  });
 };

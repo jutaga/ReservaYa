@@ -83,16 +83,15 @@ describe("POST /api/reservas: validación del body", () => {
     assert.ok(campos(imposible).includes("fecha"));
   });
 
-  test("un body válido pasa la validación (respuesta provisional 2xx)", async () => {
+  // Un body válido pasa la validación: no hay `errores`. Lo que responda después (201, 404 porque la
+  // cancha 1 no existe en la BD de test, 409…) ya es cosa de RY-94.
+  test("un body válido pasa la validación (sin errores de campo)", async () => {
     const res = await enviar(valido);
-    assert.ok(
-      res.status >= 200 && res.status < 300,
-      `status ${res.status}: ${JSON.stringify(res.body)}`,
-    );
+    assert.equal(res.body.errores, undefined, `status ${res.status}: ${JSON.stringify(res.body)}`);
   });
 
   test('números como string también valen ("2", "1")', async () => {
     const res = await enviar({ ...valido, canchaId: "1", horas: "2" });
-    assert.ok(res.status >= 200 && res.status < 300, `status ${res.status}`);
+    assert.equal(res.body.errores, undefined, `status ${res.status}: ${JSON.stringify(res.body)}`);
   });
 });

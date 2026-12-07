@@ -185,7 +185,7 @@ export function Cargando({ texto = "Cargando…" }) {
 }
 
 // Confirmación antes de una acción que no se puede deshacer (borrar).
-// `pedir` = { titulo, texto, accion, alConfirmar } o null. Mientras alConfirmar() corre, el botón espera;
+// `pedir` = { titulo, texto, accion, cancelar?, alConfirmar } o null. Mientras alConfirmar() corre, el botón espera;
 // si falla, el diálogo se cierra igual y quien llama muestra el error.
 export function Confirmar({ pedir, onCerrar }) {
   const [cargando, setCargando] = useState(false);
@@ -206,7 +206,7 @@ export function Confirmar({ pedir, onCerrar }) {
           </AlertDialog.Header>
           <AlertDialog.Body><p>{pedir?.texto}</p></AlertDialog.Body>
           <AlertDialog.Footer>
-            <Button variant="tertiary" onPress={onCerrar} isDisabled={cargando} autoFocus>Cancelar</Button>
+            <Button variant="tertiary" onPress={onCerrar} isDisabled={cargando} autoFocus>{pedir?.cancelar ?? "Cancelar"}</Button>
             <Boton variant="danger" cargando={cargando} onPress={confirmar}>{pedir?.accion ?? "Eliminar"}</Boton>
           </AlertDialog.Footer>
         </AlertDialog.Dialog>

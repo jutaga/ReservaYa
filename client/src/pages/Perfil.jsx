@@ -66,9 +66,16 @@ export default function Perfil() {
               <Icon name={esAdmin ? "court" : "calendar"} size={28} />
             </span>
             <p>{esAdmin
-              ? "Da de alta tus sedes, su foto y sus canchas desde el panel."
-              : "Aquí verás tus próximas reservas en cuanto puedas reservar."}</p>
-            {esAdmin && <BotonLink to="/admin" size="sm">Ir al panel</BotonLink>}
+              ? "Da de alta tus sedes, su foto y sus canchas, y mira sus reservas de cada día."
+              : "Mira tus próximas reservas y cancélalas hasta 2 horas antes."}</p>
+            {esAdmin ? (
+              <div className="flex flex-wrap justify-center gap-2">
+                <BotonLink to="/admin" size="sm">Ir al panel</BotonLink>
+                <BotonLink to="/admin/reservas" size="sm" variante="secundario">Ver reservas</BotonLink>
+              </div>
+            ) : (
+              <BotonLink to="/mis-reservas" size="sm">Ver mis reservas</BotonLink>
+            )}
           </Card.Content>
         </Card>
       </div>

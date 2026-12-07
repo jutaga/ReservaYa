@@ -111,10 +111,21 @@ function MenuUsuario({ usuario }) {
               <Icon name="user" size={16} />
               <Label>Mi perfil</Label>
             </Dropdown.Item>
-            {esAdmin && (
-              <Dropdown.Item id="admin" href="/admin" textValue="Panel de admin" aria-label="Panel de admin">
-                <Icon name="shield" size={16} />
-                <Label>Panel de admin</Label>
+            {esAdmin ? (
+              <>
+                <Dropdown.Item id="admin" href="/admin" textValue="Panel de admin" aria-label="Panel de admin">
+                  <Icon name="shield" size={16} />
+                  <Label>Panel de admin</Label>
+                </Dropdown.Item>
+                <Dropdown.Item id="reservas-admin" href="/admin/reservas" textValue="Reservas de mis sedes" aria-label="Reservas de mis sedes">
+                  <Icon name="calendar" size={16} />
+                  <Label>Reservas de mis sedes</Label>
+                </Dropdown.Item>
+              </>
+            ) : (
+              <Dropdown.Item id="mis-reservas" href="/mis-reservas" textValue="Mis reservas" aria-label="Mis reservas">
+                <Icon name="calendar" size={16} />
+                <Label>Mis reservas</Label>
               </Dropdown.Item>
             )}
             <Dropdown.Item id="salir" textValue="Cerrar sesión" aria-label="Cerrar sesión" variant="danger">

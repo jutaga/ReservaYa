@@ -56,3 +56,13 @@ export const validarReserva = [
 
   reglaEntero("horas", { min: 1, max: 3 }, "Puedes reservar de 1 a 3 horas"),
 ];
+
+export const validarMisReservas = [
+  query("tipo")
+    .optional()
+    .custom((valor) => typeof valor === "string")
+    .withMessage("Tipo no válido")
+    .bail()
+    .isIn(["proximas", "pasadas"])
+    .withMessage("Tipo no válido"),
+];

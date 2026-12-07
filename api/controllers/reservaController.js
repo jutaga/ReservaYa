@@ -185,3 +185,81 @@ export const crearReserva = async (req, res) => {
     total: reserva.total,
   });
 };
+
+
+export const misReservas = async (req, res) => {
+  const { tipo = "proximas" } = matchedData(req);
+
+  const ahora = ahoraColombia();
+  const hoy = ahora.fecha;
+  const ahoraHHMM = aHora(ahora.minutos);
+
+  const condiciones = {
+    proximas: {
+      [Op.or]: [{ fecha: { [Op.gt]: hoy } }, { fecha: hoy, horaFin: { [Op.gt]: ahoraHHMM } }],
+    },
+    pasadas: {
+      [Op.or]: [{ fecha: { [Op.lt]: hoy } }, { fecha: hoy, horaFin: { [Op.lte]: ahoraHHMM } }],
+    },
+  };
+
+  const direccion = tipo === "pasadas" ? "DESC" : "ASC";
+
+  const reservas = await Reserva.findAll({
+    where: { usuarioId: req.usuario.id, ...condiciones[tipo] },
+    attributes: ["id", "fecha", "horaInicio", "horaFin", "estado", "total"],
+    include: {
+      model: Cancha,
+      attributes: ["id", "nombre", "deporte"],
+      include: {
+        model: Sede,
+        attributes: ["id", "nombre", "direccion", "ciudad"],
+      },
+    },
+    order: [
+      ["fecha", direccion],
+      ["horaInicio", direccion],
+    ],
+  });
+
+  const respuesta = reservas.map((r) => {
+    const reserva = r.toJSON();
+    return {
+      ...reserva,
+      horaInicio: reserva.horaInicio.slice(0, 5),
+      horaFin: reserva.horaFin.slice(0, 5),
+    };
+  });
+
+  return res.status(200).json(respuesta);
+};
+
+
+export const cancelarReserva = async (req, res) => {
+  const { reserva } = req;
+
+  if (reserva.estado === "cancelada") {
+    return res.status(409).json({ error: "La reserva ya está cancelada" });
+  }
+
+  const ahora = ahoraColombia();
+  const dias = (Date.parse(reserva.fecha) - Date.parse(ahora.fecha)) / 86_400_000;
+  const faltan = dias * 1440 + aMinutos(reserva.horaInicio) - ahora.minutos;
+
+  if (faltan < 120) {
+    return res.status(409).json({ error: "Solo puedes cancelar hasta 2 horas antes" });
+  }
+
+  reserva.estado = "cancelada";
+  await reserva.save();
+
+  return res.status(200).json({
+    id: reserva.id,
+    canchaId: reserva.canchaId,
+    fecha: reserva.fecha,
+    horaInicio: reserva.horaInicio.slice(0, 5),
+    horaFin: reserva.horaFin.slice(0, 5),
+    estado: reserva.estado,
+    total: reserva.total,
+  });
+};

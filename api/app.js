@@ -6,6 +6,7 @@ import authRoutes from "./routes/authRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import sedeRoutes from "./routes/sedeRoutes.js";
 import canchaRoutes from "./routes/canchaRoutes.js";
+import reservaRoutes from "./routes/reservaRoutes.js";
 import { noEncontrado, manejarErrores } from "./middleware/errores.js";
 
 // La app de Express, sin arrancar el servidor ni conectar a la BD.
@@ -26,6 +27,8 @@ app.use("/api/admin", adminRoutes);
 app.use("/api/sedes", sedeRoutes);
 
 app.use("/api/canchas", canchaRoutes);
+
+app.use("/api/reservas", reservaRoutes);
 
 app.use("/uploads", express.static(path.join(import.meta.dirname, "uploads")));
 

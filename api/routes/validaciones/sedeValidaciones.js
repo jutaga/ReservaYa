@@ -2,7 +2,7 @@ import { body, query } from "express-validator";
 import { DEPORTES } from "../../models/Cancha.js";
 
 // HH:MM en 24 horas, siempre con dos dígitos (por eso se pueden comparar como texto)
-const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 // ── Reglas compartidas ─────────────────────────────────────────────
 // Texto obligatorio: existe, es texto, trim, no vacío y con máximo de caracteres.
